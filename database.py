@@ -16,7 +16,7 @@ def _ouvrir_postgres():
     contexte = ssl.create_default_context()
     contexte.check_hostname = False
     contexte.verify_mode = ssl.CERT_NONE
-    return pg8000.dbapi.connect(
+    conn = pg8000.dbapi.connect(
         host=os.environ["DB_HOST"],
         port=int(os.environ.get("DB_PORT", "5432")),
         user=os.environ["DB_USER"],
@@ -25,6 +25,8 @@ def _ouvrir_postgres():
         ssl_context=contexte,
         timeout=15,
     )
+    conn.autocommit = True
+    return conn
 
 
 @contextmanager
@@ -40,9 +42,11 @@ def connexion():
         fermer_apres = True
     try:
         yield conn
-        conn.commit()
+        if BACKEND == "sqlite":
+            conn.commit()
     except Exception:
-        conn.rollback()
+        if BACKEND == "sqlite":
+            conn.rollback()
         raise
     finally:
         if fermer_apres:
@@ -146,6 +150,38 @@ def compter(table):
         raise ValueError(table)
     with connexion() as conn:
         return _executer(conn, f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+
+def lister_hashes():
+    with connexion() as conn:
+        curseur = _executer(conn, "SELECT hash FROM contacts")
+        return {ligne[0] for ligne in curseur.fetchall()}
+
+
+def _inserer_par_blocs(debut_requete, nb_colonnes, lignes, fin_requete="", taille_bloc=200):
+    for debut in range(0, len(lignes), taille_bloc):
+        bloc = lignes[debut:debut + taille_bloc]
+        marques = ", ".join(["(" + ", ".join(["?"] * nb_colonnes) + ")"] * len(bloc))
+        parametres = [valeur for ligne in bloc for valeur in ligne]
+        with connexion() as conn:
+            _executer(conn, debut_requete + " " + marques + " " + fin_requete, parametres)
+
+
+def inserer_lot(lignes):
+    _inserer_par_blocs(
+        "INSERT INTO contacts (nom, email, telephone, hash) VALUES",
+        4,
+        lignes,
+        "ON CONFLICT (hash) DO NOTHING",
+    )
+
+
+def enregistrer_rejets_lot(lignes):
+    _inserer_par_blocs(
+        "INSERT INTO rejets (nom, email, telephone, raison) VALUES",
+        4,
+        lignes,
+    )
 
 
 if __name__ == "__main__":

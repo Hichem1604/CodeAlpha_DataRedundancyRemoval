@@ -11,7 +11,7 @@ from normalisation import (
     normaliser_email,
     normaliser_telephone,
 )
-from validation import classifier, traiter_contact
+from validation import classifier, traiter_contact, traiter_lot
 
 FICHIER_CSV = os.path.join(os.path.dirname(__file__), "donnees_test.csv")
 
@@ -108,3 +108,35 @@ def test_precision_sur_le_jeu_de_donnees():
                 corrects += 1
     assert total == 100
     assert corrects / total >= 0.95
+
+
+def lire_lignes_csv():
+    with open(FICHIER_CSV, newline="", encoding="utf-8") as f:
+        return [(l["nom"], l["email"], l["telephone"]) for l in csv.DictReader(f)]
+
+
+def test_lot_detecte_un_doublon_dans_le_meme_lot():
+    statuts = traiter_lot([
+        ("Ahmed Benali", "ahmed@mail.com", "0555123456"),
+        ("  AHMED benali ", "AHMED@mail.com", "0555-12-34-56"),
+    ])
+    assert statuts == ["nouvelle", "redondante"]
+    assert database.compter("contacts") == 1
+    assert compter_rejets() == 1
+
+
+def test_lot_vide():
+    assert traiter_lot([]) == []
+    assert database.compter("contacts") == 0
+
+
+@pytest.mark.skipif(not os.path.exists(FICHIER_CSV), reason="donnees_test.csv introuvable")
+def test_lot_equivaut_au_traitement_ligne_par_ligne():
+    lignes = lire_lignes_csv()
+    statuts_1 = [traiter_contact(n, e, t) for n, e, t in lignes]
+    comptes_1 = (database.compter("contacts"), compter_rejets())
+    database.reinitialiser_base()
+    statuts_2 = traiter_lot(lignes)
+    assert statuts_2 == statuts_1
+    assert (database.compter("contacts"), compter_rejets()) == comptes_1
+    

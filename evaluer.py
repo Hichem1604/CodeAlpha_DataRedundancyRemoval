@@ -1,43 +1,69 @@
 import csv
-from collections import Counter
+import sys
+import time
 
 import database
 from database import init_db, reinitialiser_base, compter
-from validation import traiter_contact
+from validation import traiter_contact, traiter_lot
 
 
-def evaluer(fichier="donnees_test.csv"):
-    init_db()
-    reinitialiser_base()
-    print("Base utilisée :", database.decrire_base())
-
-    total = 0
-    corrects = 0
-    attendus = Counter()
-    trouves_justes = Counter()
-    erreurs = []
-
+def lire_lignes(fichier):
     with open(fichier, newline="", encoding="utf-8") as f:
-        for ligne in csv.DictReader(f):
-            obtenu = traiter_contact(ligne["nom"], ligne["email"], ligne["telephone"])
-            attendu = ligne["attendu"]
-            total += 1
-            attendus[attendu] += 1
-            if obtenu == attendu:
-                corrects += 1
-                trouves_justes[attendu] += 1
-            else:
-                erreurs.append((ligne["nom"], attendu, obtenu))
+        return [
+            (l["nom"], l["email"], l["telephone"], l["attendu"])
+            for l in csv.DictReader(f)
+        ]
 
-    print("Lignes traitées :", total)
-    print("Bonnes classifications :", corrects)
-    print("Précision globale : {:.1f} %".format(100 * corrects / total))
+
+def ligne_par_ligne(lignes):
+    return [traiter_contact(nom, email, tel) for nom, email, tel, _ in lignes]
+
+
+def par_lot(lignes):
+    return traiter_lot([(nom, email, tel) for nom, email, tel, _ in lignes])
+
+
+def mesurer(methode, lignes):
+    reinitialiser_base()
+    debut = time.perf_counter()
+    statuts = methode(lignes)
+    return statuts, time.perf_counter() - debut
+
+
+def evaluer(fichier="donnees_test.csv", comparer=False):
+    init_db()
+    lignes = lire_lignes(fichier)
+    print("Base utilisée :", database.decrire_base())
+    print("Lignes à traiter :", len(lignes))
     print()
+
+    if comparer:
+        statuts_1, duree_1 = mesurer(ligne_par_ligne, lignes)
+        print("Ligne par ligne : {:.2f} s".format(duree_1))
+    statuts_2, duree_2 = mesurer(par_lot, lignes)
+    print("Par lot : {:.2f} s".format(duree_2))
+    if comparer:
+        if duree_2 > 0:
+            print("Gain de vitesse : x{:.1f}".format(duree_1 / duree_2))
+        print("Résultats identiques :", "oui" if statuts_1 == statuts_2 else "NON")
+    print()
+
+    attendus = [attendu for _, _, _, attendu in lignes]
+    corrects = sum(1 for s, a in zip(statuts_2, attendus) if s == a)
+    print("Précision globale : {:.1f} %".format(100 * corrects / len(lignes)))
     for categorie in ["nouvelle", "redondante", "faux_positif"]:
-        print(categorie, ":", trouves_justes[categorie], "/", attendus[categorie])
+        total = attendus.count(categorie)
+        justes = sum(1 for s, a in zip(statuts_2, attendus) if s == a == categorie)
+        print(categorie, ":", justes, "/", total)
     print()
     print("Contacts en base :", compter("contacts"))
     print("Rejets enregistrés :", compter("rejets"))
+
+    erreurs = [
+        (ligne[0], ligne[3], obtenu)
+        for ligne, obtenu in zip(lignes, statuts_2)
+        if ligne[3] != obtenu
+    ]
     if erreurs:
         print()
         print("Erreurs :")
@@ -46,4 +72,4 @@ def evaluer(fichier="donnees_test.csv"):
 
 
 if __name__ == "__main__":
-    evaluer()
+    evaluer(comparer="--comparer" in sys.argv)
