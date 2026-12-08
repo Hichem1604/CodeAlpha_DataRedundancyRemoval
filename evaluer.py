@@ -1,16 +1,15 @@
 import csv
-import os
 from collections import Counter
 
 import database
-from database import init_db
+from database import init_db, reinitialiser_base, compter
 from validation import traiter_contact
 
 
 def evaluer(fichier="donnees_test.csv"):
-    if os.path.exists(database.DB_NAME):
-        os.remove(database.DB_NAME)
     init_db()
+    reinitialiser_base()
+    print("Base utilisée :", database.decrire_base())
 
     total = 0
     corrects = 0
@@ -36,6 +35,9 @@ def evaluer(fichier="donnees_test.csv"):
     print()
     for categorie in ["nouvelle", "redondante", "faux_positif"]:
         print(categorie, ":", trouves_justes[categorie], "/", attendus[categorie])
+    print()
+    print("Contacts en base :", compter("contacts"))
+    print("Rejets enregistrés :", compter("rejets"))
     if erreurs:
         print()
         print("Erreurs :")

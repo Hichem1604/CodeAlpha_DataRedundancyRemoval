@@ -18,13 +18,13 @@ FICHIER_CSV = os.path.join(os.path.dirname(__file__), "donnees_test.csv")
 
 @pytest.fixture(autouse=True)
 def base_temporaire(tmp_path, monkeypatch):
+    monkeypatch.setattr(database, "BACKEND", "sqlite")
     monkeypatch.setattr(database, "DB_NAME", str(tmp_path / "test.db"))
     init_db()
 
 
 def compter_rejets():
-    with database.get_connection() as conn:
-        return conn.execute("SELECT COUNT(*) FROM rejets").fetchone()[0]
+    return database.compter("rejets")
 
 
 def test_normaliser_nom_enleve_accents_et_espaces():
