@@ -103,8 +103,8 @@ The system classifies all 100 contacts correctly. This dataset is synthetic and 
 - [x] Normalization and hashing
 - [x] Validation and classification (new, redundant, false positive)
 - [x] Test dataset, accuracy evaluation and pytest tests
-- [ ] Migration to a cloud database (AWS RDS, Google Cloud SQL or Azure SQL)
-- [ ] Efficiency improvements (index on the hash column, batch inserts)
+- [x] Migration to a cloud database (AWS RDS, Google Cloud SQL or Azure SQL)
+- [x] Efficiency improvements (index on the hash column, batch inserts)
 - [ ] Project explanation video
 
 ## Author
