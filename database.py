@@ -9,6 +9,7 @@ BACKEND = "postgres" if os.environ.get("DB_HOST") else "sqlite"
 
 _connexion_pg = None
 
+    # Part: Database connection and management
 
 def _ouvrir_postgres():
     import pg8000.dbapi
@@ -70,6 +71,7 @@ def _executer(conn, requete, params=()):
     curseur.execute(requete, params)
     return curseur
 
+    # Part: Database description and initialization
 
 def decrire_base():
     if BACKEND == "postgres":
@@ -112,6 +114,8 @@ def reinitialiser_base():
         _executer(conn, "DROP TABLE IF EXISTS contacts")
     init_db()
 
+
+    # Part: Database operations
 
 def inserer_contact(nom, email, telephone, hash_value):
     with connexion() as conn:
@@ -183,6 +187,9 @@ def enregistrer_rejets_lot(lignes):
         lignes,
     )
 
+
+
+    # Part: Tests
 
 if __name__ == "__main__":
     init_db()
