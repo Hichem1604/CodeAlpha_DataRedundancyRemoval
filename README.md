@@ -2,7 +2,7 @@
 
 Data redundancy removal system backed by a cloud database. Task 1 of the CodeAlpha Cloud Computing internship.
 
-**Demo video:** `<LinkedIn post URL>`
+**Demo video:** `https://lnkd.in/p/dPmAKuZZ`
 
 ## Overview
 
